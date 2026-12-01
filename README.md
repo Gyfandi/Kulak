@@ -1,17 +1,34 @@
-# kulak
+﻿# Kulak
 
-A new Flutter project.
+Kulak adalah aplikasi marketplace barang bekas yang terdiri dari Flutter sebagai frontend dan Laravel sebagai backend API.
 
-## Getting Started
+## Struktur Project
 
-This project is a starting point for a Flutter application.
+- `frontend/`: Flutter application
+- `backend/`: Laravel REST API
 
-A few resources to get you started if this is your first Flutter project:
+## Frontend (Flutter)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Jalankan dari folder `frontend`:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `flutter pub get`
+- `flutter run`
+
+## Backend (Laravel)
+
+Jalankan dari folder `backend`:
+
+- `composer install`
+- `php artisan key:generate`
+- `php artisan migrate`
+- `php artisan serve`
+
+Backend berjalan di `http://127.0.0.1:8000`.
+
+Jika file `.env` belum tersedia, salin `.env.example` menjadi `.env` menggunakan perintah `Copy-Item .env.example .env`. Sesuaikan konfigurasi database sebelum menjalankan migrasi.
+
+## Catatan
+
+- File `.env` tidak disimpan di Git.
+- Folder `vendor`, `.dart_tool`, dan hasil build tidak disimpan di Git.
+- Pastikan konfigurasi koneksi API frontend sesuai dengan alamat backend.

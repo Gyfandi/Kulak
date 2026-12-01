@@ -1,4 +1,8 @@
-# Miscellaneous
+
+# ==========================================
+# FLUTTER / DART
+# ==========================================
+
 *.class
 *.log
 *.pyc
@@ -12,37 +16,60 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/build/
+**/coverage/
 **/doc/api/
 **/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
 
-# Symbolication related
-app.*.symbols
+**/app.*.symbols
+**/app.*.map.json
 
-# Obfuscation related
-app.*.map.json
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
 
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release
+**/.widget_preview/
 
-# Widget Preview related
-.widget_preview/
+# ==========================================
+# LARAVEL / PHP
+# ==========================================
+
+backend/vendor/
+backend/node_modules/
+backend/public/build/
+backend/public/hot
+backend/public/storage
+backend/storage/*.key
+backend/storage/pail
+
+backend/.env
+backend/.env.backup
+backend/.env.production
+
+backend/.phpactor.json
+backend/.phpunit.cache/
+backend/.phpunit.result.cache
+
+backend/Homestead.json
+backend/Homestead.yaml
+backend/npm-debug.log
+backend/yarn-error.log
+backend/auth.json
+
+# ==========================================
+# EDITOR / IDE
+# ==========================================
+
+.fleet/
+.nova/
+.zed/
+.vscode/

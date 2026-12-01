@@ -1,0 +1,53 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ItemController;
+use App\Http\Controllers\Api\FavoriteController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\Admin\ReportManagementController;
+use App\Http\Controllers\Api\Admin\UserManagementController;
+use App\Http\Controllers\Api\Admin\ItemModerationController;
+
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/refresh', [AuthController::class, 'refresh']);
+    Route::post('/logout', [AuthController::class, 'logout'])
+        ->middleware('auth:api');
+});
+
+Route::get('/items', [ItemController::class, 'index']);
+Route::get('/items/{item}', [ItemController::class, 'show']);
+
+Route::middleware(['auth:api', 'not_blocked'])->group(function () {
+
+    Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/me', [AuthController::class, 'updateMe']);
+
+    Route::post('/items', [ItemController::class, 'store']);
+    Route::put('/items/{item}', [ItemController::class, 'update']);
+    Route::delete('/items/{item}', [ItemController::class, 'destroy']);
+
+    Route::get('/favorites', [FavoriteController::class, 'index']);
+    Route::post('/favorites/{item}', [FavoriteController::class, 'store']);
+    Route::delete('/favorites/{item}', [FavoriteController::class, 'destroy']);
+
+    Route::get('/reports', [ReportController::class, 'index']);
+    Route::post('/reports/{item}', [ReportController::class, 'store']);
+    Route::get('/reports/{report}', [ReportController::class, 'show']);
+
+    Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('/reports', [ReportManagementController::class, 'index']);
+        Route::get('/reports/{report}', [ReportManagementController::class, 'show']);
+        Route::patch('/reports/{report}/status', [ReportManagementController::class, 'updateStatus']);
+
+        Route::get('/users', [UserManagementController::class, 'index']);
+        Route::patch('/users/{user}/block', [UserManagementController::class, 'block']);
+        Route::patch('/users/{user}/unblock', [UserManagementController::class, 'unblock']);
+
+        Route::get('/items', [ItemModerationController::class, 'index']);
+        Route::delete('/items/{item}', [ItemModerationController::class, 'destroy']);
+    });
+
+});
