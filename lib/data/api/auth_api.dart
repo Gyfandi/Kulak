@@ -70,6 +70,40 @@ class AuthApi {
     }
   }
 
+
+  /// Memperbarui profil pengguna melalui Laravel.
+  Future<User> updateMe({
+    String? name,
+    String? email,
+    String? phone,
+  }) async {
+    if (useMock) {
+      throw const ApiException(
+        message: 'Update profil membutuhkan koneksi backend.',
+      );
+    }
+
+    try {
+      final res = await client.dio.put(
+        '/me',
+        data: {
+          if (name != null) 'name': name,
+          if (email != null) 'email': email,
+          'phone': phone,
+        },
+      );
+
+      final body = res.data as Map<String, dynamic>;
+
+      return User.fromJson(
+        body['user'] as Map<String, dynamic>,
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+
   // ---- Panggilan sungguhan ----
   Future<AuthResponse> _post(String path, Map<String, dynamic> body) async {
     try {

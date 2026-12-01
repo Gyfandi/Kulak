@@ -1,10 +1,12 @@
-/// Mengirim laporan barang bermasalah.
-///
-/// TODO(Adi): endpoint laporan belum ada di docs/api-contract.md. Tanyakan ke
-/// backend (A/Pandi) bentuk request-nya, lalu ganti isi [submit] dengan
-/// panggilan ke apiClient. Sementara ini hanya meniru proses kirim (mock).
+
+import '../../../data/api/api_client.dart';
+
+/// Mengirim laporan barang ke backend Laravel.
 class ReportRepository {
-  const ReportRepository();
+  const ReportRepository({required ApiClient client})
+      : _client = client;
+
+  final ApiClient _client;
 
   static const reasons = <String>[
     'Penipuan atau barang palsu',
@@ -14,7 +16,6 @@ class ReportRepository {
     'Lainnya',
   ];
 
-  /// Alasan yang mewajibkan keterangan tambahan.
   static const otherReason = 'Lainnya';
 
   Future<void> submit({
@@ -22,8 +23,18 @@ class ReportRepository {
     required String reason,
     String detail = '',
   }) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    final id = int.tryParse(productId);
+
+    if (id == null || id <= 0) {
+      throw ArgumentError('ID barang tidak valid.');
+    }
+
+    await _client.dio.post(
+      '/reports/$id',
+      data: {
+        'reason': reason,
+        if (detail.trim().isNotEmpty) 'detail': detail.trim(),
+      },
+    );
   }
 }
-
-const reportRepository = ReportRepository();

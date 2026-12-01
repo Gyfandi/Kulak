@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/report_repository.dart';
+import '../data/report_service.dart';
 
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key, required this.productId, this.productName});

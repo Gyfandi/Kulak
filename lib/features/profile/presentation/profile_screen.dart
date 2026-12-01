@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,6 +17,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   User? _user;
   bool _loading = true;
+  bool _saving = false;
   String? _error;
 
   @override
@@ -37,7 +39,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.statusCode == 401) {
-        // Token tidak valid/kedaluwarsa: kembali ke login.
         context.go('/login');
         return;
       }
@@ -47,6 +48,163 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() => _error = 'Terjadi kesalahan. Coba lagi.');
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _editProfile() async {
+    final user = _user;
+    if (user == null) return;
+
+    final nameController = TextEditingController(text: user.name);
+    final emailController = TextEditingController(text: user.email);
+    final phoneController = TextEditingController(text: user.phone ?? '');
+
+    final formKey = GlobalKey<FormState>();
+
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: const Text('Edit Profil'),
+                content: SingleChildScrollView(
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                          controller: nameController,
+                          decoration: const InputDecoration(
+                            labelText: 'Nama lengkap',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Nama wajib diisi';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Email wajib diisi';
+                            }
+                            if (!RegExp(
+                              r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                            ).hasMatch(value.trim())) {
+                              return 'Format email tidak valid';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: phoneController,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Nomor telepon',
+                            hintText: 'Opsional',
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (value) {
+                            if ((value ?? '').trim().length > 20) {
+                              return 'Maksimal 20 karakter';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Batal'),
+                  ),
+                  FilledButton(
+                    onPressed: _saving
+                        ? null
+                        : () async {
+                            if (!formKey.currentState!.validate()) return;
+
+                            setDialogState(() => _saving = true);
+
+                            try {
+                              final updatedUser = await authApi.updateMe(
+                                name: nameController.text.trim(),
+                                email: emailController.text.trim(),
+                                phone: phoneController.text.trim(),
+                              );
+
+                              if (!mounted) return;
+
+                              setState(() => _user = updatedUser);
+
+                              Navigator.of(dialogContext).pop(true);
+                            } on ApiException catch (e) {
+  if (!mounted || !dialogContext.mounted) return;
+
+  setDialogState(() => _saving = false);
+
+  ScaffoldMessenger.of(this.context).showSnackBar(
+  SnackBar(content: Text(e.message)),
+);
+} catch (_) {
+  if (!mounted || !dialogContext.mounted) return;
+
+  setDialogState(() => _saving = false);
+
+  ScaffoldMessenger.of(dialogContext).showSnackBar(
+    const SnackBar(
+      content: Text(
+        'Gagal memperbarui profil. Coba lagi.',
+      ),
+    ),
+  );
+}
+                          },
+                    child: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Text('Simpan'),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+
+      if (result == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Profil berhasil diperbarui'),
+          ),
+        );
+      }
+    } finally {
+      nameController.dispose();
+      emailController.dispose();
+      phoneController.dispose();
     }
   }
 
@@ -68,9 +226,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
+
     if (confirmed != true) return;
 
-    await authApi.logout(); // hapus token di server (jika ada) dan di perangkat
+    await authApi.logout();
     if (!mounted) return;
     context.go('/login');
   }
@@ -122,7 +281,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton(
@@ -136,7 +297,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final user = _user!;
-    final initial = user.name.isNotEmpty ? user.name[0].toUpperCase() : '?';
+    final initial = user.name.isNotEmpty
+        ? user.name[0].toUpperCase()
+        : '?';
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -163,7 +326,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        if (user.phone != null) ...[
+        if (user.phone != null && user.phone!.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(
             user.phone!,
@@ -172,6 +335,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         const SizedBox(height: 32),
+        OutlinedButton.icon(
+          onPressed: _editProfile,
+          icon: const Icon(Icons.edit),
+          label: const Text('Edit Profil'),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _logout,
           icon: const Icon(Icons.logout),

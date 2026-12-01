@@ -11,5 +11,5 @@ final apiClient = ApiClient(tokenStorage: tokenStorage);
 final authApi = AuthApi(
   client: apiClient,
   storage: tokenStorage,
-  useMock: true,
+  useMock: false,
 );

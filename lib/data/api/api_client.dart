@@ -8,10 +8,9 @@ class ApiClient {
   /// Ganti saat build: flutter run --dart-define=API_BASE_URL=http://192.168.1.5:8000/api
   /// 10.0.2.2 = alamat laptop dari dalam emulator Android.
   static const defaultBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api',
-  );
-
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:8000/api',
+);
   /// Dio utama (dengan interceptor).
   final Dio dio;
 

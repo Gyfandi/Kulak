@@ -22,7 +22,7 @@ class CatalogRepository {
     Connectivity? connectivity,
     this.useMock = const bool.fromEnvironment(
       'CATALOG_USE_MOCK',
-      defaultValue: true,
+      defaultValue: false,
     ),
   })  : _client = client,
         _connectivity = connectivity ?? Connectivity();

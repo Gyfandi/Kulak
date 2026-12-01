@@ -1,28 +1,33 @@
+
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../../../data/api/api_client.dart';
+import '../../../data/api/api_exception.dart';
 import '../../home/data/product.dart';
 
-/// Daftar barang favorit, disimpan lokal di Hive supaya tetap ada setelah
-/// aplikasi ditutup dan bisa dibuka saat offline.
-///
-/// Memakai [ChangeNotifier] agar tombol hati di detail dan layar Favorit
-/// selalu sinkron.
+/// Favorit menggunakan Laravel sebagai sumber utama dan Hive sebagai cache.
 class FavoritesRepository extends ChangeNotifier {
-  FavoritesRepository({Future<Box<String>> Function()? openBox})
-      : _openBox = openBox ?? _defaultOpenBox;
+  FavoritesRepository({
+    required ApiClient client,
+    Future<Box<String>> Function()? openBox,
+  })  : _client = client,
+        _openBox = openBox ?? _defaultOpenBox;
 
+  final ApiClient _client;
   final Future<Box<String>> Function() _openBox;
+
   Future<Box<String>>? _boxFuture;
   Future<void>? _loading;
   List<Product> _items = const [];
 
-  /// Favorit terbaru di urutan paling atas.
   List<Product> get items => _items;
 
-  bool isFavorite(int productId) => _items.any((p) => p.id == productId);
+  bool isFavorite(int productId) =>
+      _items.any((product) => product.id == productId);
 
   static Future<Box<String>> _defaultOpenBox() async {
     await Hive.initFlutter();
@@ -33,65 +38,144 @@ class FavoritesRepository extends ChangeNotifier {
     try {
       return await (_boxFuture ??= _openBox());
     } catch (_) {
-      _boxFuture = null; // izinkan percobaan ulang
+      _boxFuture = null;
       rethrow;
     }
   }
 
-  /// Membaca favorit dari penyimpanan (hanya sekali; gagal -> bisa dicoba lagi).
+  /// Memuat favorit dari server. Jika koneksi gagal, gunakan cache Hive.
   Future<void> ensureLoaded() async {
-    final pending = _loading ??= _read();
+    final pending = _loading ??= _readFromServer();
+
     try {
       await pending;
     } catch (_) {
-      if (identical(_loading, pending)) _loading = null;
+      if (identical(_loading, pending)) {
+        _loading = null;
+      }
       rethrow;
     }
   }
 
-  Future<void> _read() async {
-    final box = await _box();
-    final entries = <({int savedAt, Product product})>[];
-    for (final key in box.keys) {
-      final raw = box.get(key);
-      if (raw == null) continue;
-      try {
-        final map = jsonDecode(raw) as Map<String, dynamic>;
-        entries.add((
-          savedAt: (map['saved_at'] as num?)?.toInt() ?? 0,
-          product: Product.fromJson(map['product'] as Map<String, dynamic>),
-        ));
-      } catch (_) {
-        // Data rusak dilewati, tidak membuat seluruh daftar gagal.
+  Future<void> _readFromServer() async {
+    try {
+      final response = await _client.dio.get<dynamic>('/favorites');
+      final payload = response.data;
+
+      if (payload is! Map<String, dynamic> ||
+          payload['data'] is! List) {
+        throw const FormatException(
+          'Format respons favorit tidak sesuai.',
+        );
       }
+
+      final products = (payload['data'] as List)
+          .whereType<Map<String, dynamic>>()
+          .map(Product.fromJson)
+          .toList(growable: false);
+
+      _items = products;
+      await _writeCache();
+      notifyListeners();
+    } on DioException catch (error) {
+      if (!_isNetworkFailure(error)) {
+        throw ApiException.fromDio(error);
+      }
+
+      final cached = await _readCache();
+
+      if (cached == null) {
+        throw ApiException.fromDio(error);
+      }
+
+      _items = cached;
+      notifyListeners();
     }
-    entries.sort((a, b) => b.savedAt.compareTo(a.savedAt));
-    _items = entries.map((e) => e.product).toList(growable: false);
-    notifyListeners();
   }
 
-  /// Menambah atau menghapus favorit. Mengembalikan true jika sekarang favorit.
+  bool _isNetworkFailure(DioException error) =>
+      error.response == null &&
+      (error.type == DioExceptionType.connectionError ||
+          error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout);
+
+  Future<List<Product>?> _readCache() async {
+    try {
+      final box = await _box();
+      final entries = <({int savedAt, Product product})>[];
+
+      for (final key in box.keys) {
+        final raw = box.get(key);
+        if (raw == null) continue;
+
+        try {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          entries.add((
+            savedAt: (map['saved_at'] as num?)?.toInt() ?? 0,
+            product: Product.fromJson(
+              map['product'] as Map<String, dynamic>,
+            ),
+          ));
+        } catch (_) {
+          // Data cache yang rusak dilewati.
+        }
+      }
+
+      entries.sort((a, b) => b.savedAt.compareTo(a.savedAt));
+
+      return entries.map((entry) => entry.product).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeCache() async {
+    try {
+      final box = await _box();
+      await box.clear();
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      for (var index = 0; index < _items.length; index++) {
+        final product = _items[index];
+
+        await box.put(
+          product.id.toString(),
+          jsonEncode({
+            'saved_at': now - index,
+            'product': product.toJson(),
+          }),
+        );
+      }
+    } catch (_) {
+      // Kegagalan cache tidak membatalkan respons API yang berhasil.
+    }
+  }
+
+  /// Menambah atau menghapus favorit melalui API.
+  /// Mengembalikan true jika barang sekarang menjadi favorit.
   Future<bool> toggle(Product product) async {
     await ensureLoaded();
-    final box = await _box();
-    final key = product.id.toString();
 
-    if (isFavorite(product.id)) {
-      await box.delete(key);
-      _items = _items.where((p) => p.id != product.id).toList(growable: false);
-      notifyListeners();
-      return false;
+    final id = product.id;
+    final alreadyFavorite = isFavorite(id);
+
+    if (alreadyFavorite) {
+      await _client.dio.delete<dynamic>('/favorites/$id');
+
+      _items = _items
+          .where((item) => item.id != id)
+          .toList(growable: false);
+    } else {
+      await _client.dio.post<dynamic>('/favorites/$id');
+
+      _items = [product, ..._items];
     }
 
-    await box.put(
-      key,
-      jsonEncode({
-        'saved_at': DateTime.now().millisecondsSinceEpoch,
-        'product': product.toJson(),
-      }),
-    );
-    _items = [product, ..._items];
+    await _writeCache();
     notifyListeners();
-    return true;
+
+    return !alreadyFavorite;
   }
 }
