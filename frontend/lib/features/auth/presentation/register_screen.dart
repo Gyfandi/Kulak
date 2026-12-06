@@ -117,6 +117,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     border: const OutlineInputBorder(),
                     errorText: _serverError('password'),
                     suffixIcon: IconButton(
+                      tooltip: _hidePass ? 'Tampilkan password' : 'Sembunyikan password',
                       icon: Icon(
                         _hidePass ? Icons.visibility : Icons.visibility_off,
                       ),
