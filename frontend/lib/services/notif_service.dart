@@ -24,7 +24,6 @@ class NotifService {
   static Future<void> init() async {
     final fcm = FirebaseMessaging.instance;
     await fcm.requestPermission();
-    debugPrint('FCM TOKEN: ${await fcm.getToken()}');
 
     await _local.initialize(
       const InitializationSettings(

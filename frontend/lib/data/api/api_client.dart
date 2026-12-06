@@ -39,8 +39,13 @@ class ApiClient {
     required this.tokenStorage,
     this.onUnauthorized,
     String? baseUrl,
+    HttpClientAdapter? httpClientAdapter,
   })  : dio = Dio(_options(baseUrl)),
         _refreshDio = Dio(_options(baseUrl)) {
+    if (httpClientAdapter != null) {
+      dio.httpClientAdapter = httpClientAdapter;
+      _refreshDio.httpClientAdapter = httpClientAdapter;
+    }
     dio.interceptors.add(
       InterceptorsWrapper(
         // Sebelum request dikirim: pasang header Authorization.
