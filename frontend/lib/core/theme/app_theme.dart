@@ -45,6 +45,7 @@ class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        hintStyle: const TextStyle(color: Color(0xFF6B7280)),
         filled: true,
         fillColor: Colors.white,
         contentPadding:
