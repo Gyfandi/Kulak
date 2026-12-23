@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadProfile();
   }
 
-  Future<void> _loadProfile() async {
+    Future<void> _loadProfile() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -37,20 +37,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       setState(() => _user = user);
     } on ApiException catch (e) {
+      debugPrint('PROFIL API ERROR: $e');
       if (!mounted) return;
       if (e.statusCode == 401) {
         context.go('/login');
         return;
       }
       setState(() => _error = e.message);
-    } catch (_) {
+    } catch (e, s) {
+      debugPrint('PROFIL ERROR: $e\n$s');
       if (!mounted) return;
       setState(() => _error = 'Terjadi kesalahan. Coba lagi.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
-
   Future<void> _editProfile() async {
     final user = _user;
     if (user == null) return;
@@ -326,14 +327,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        if (user.phone != null && user.phone!.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            user.phone!,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-        ],
+        const SizedBox(height: 4),
+        Text(
+          (user.phone ?? '').isEmpty
+          ? 'Nomor telepon belum diisi'
+          : user.phone!,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         const SizedBox(height: 32),
         OutlinedButton.icon(
           onPressed: _editProfile,
