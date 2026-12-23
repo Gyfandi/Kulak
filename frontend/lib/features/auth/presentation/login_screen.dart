@@ -92,6 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       labelText: 'Password',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
+                        tooltip: _hidePass ? 'Tampilkan password' : 'Sembunyikan password',
                         icon: Icon(
                           _hidePass ? Icons.visibility : Icons.visibility_off,
                         ),
