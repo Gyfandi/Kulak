@@ -70,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Keluar'),
+        title: const Text('KonfirmasiKeluar'),
         content: const Text('Yakin ingin keluar dari akun ini?'),
         actions: [
           TextButton(
@@ -79,7 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Keluar'),
+            child: const Text('Ya, Keluar'),
           ),
         ],
       ),
