@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/auth_service.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/favorites/presentation/favorites_screen.dart';
@@ -14,6 +15,13 @@ import 'main_shell.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/login',
+  redirect: (context, state) async {
+    final token = await tokenStorage.read();
+    final onAuth = state.matchedLocation == '/login' ||
+        state.matchedLocation == '/register';
+    if (token == null) return onAuth ? null : '/login';
+    return onAuth ? '/home' : null;
+  },
   routes: [
     GoRoute(
       path: '/login',
