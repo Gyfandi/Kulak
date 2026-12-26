@@ -26,6 +26,24 @@ class ItemController extends Controller
     }
 
     /**
+     * Menampilkan seluruh iklan milik pengguna yang sedang login.
+     */
+    public function myItems()
+    {
+        $user = auth('api')->user();
+
+        $items = Item::with('user:id,name,phone')
+            ->where('user_id', $user->id)
+            ->latest()
+            ->get()
+            ->map(fn ($item) => $this->formatItem($item));
+
+        return response()->json([
+            'data' => $items,
+        ]);
+    }
+
+    /**
      * Menampilkan detail satu barang.
      */
     public function show(Item $item)

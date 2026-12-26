@@ -24,8 +24,8 @@ class CatalogRepository {
       'CATALOG_USE_MOCK',
       defaultValue: false,
     ),
-  })  : _client = client,
-        _connectivity = connectivity ?? Connectivity();
+  }) : _client = client,
+       _connectivity = connectivity ?? Connectivity();
 
   // TODO(C): pastikan nama endpoint dan bentuk JSON dengan A/backend sebelum
   // mematikan mock. Kontrak yang ada sekarang baru mendokumentasikan auth.
@@ -71,7 +71,9 @@ class CatalogRepository {
   Future<Product> getProduct(String id) async {
     if (await _isOffline()) {
       final cached = await _readProductsCache();
-      final product = cached?.where((item) => item.id.toString() == id).firstOrNull;
+      final product = cached
+          ?.where((item) => item.id.toString() == id)
+          .firstOrNull;
       if (product != null) return product;
       if (useMock) return _findMockProduct(id);
       throw const CatalogOfflineException();
@@ -87,7 +89,9 @@ class CatalogRepository {
         () => _client.dio.get<dynamic>('$_itemsPath/$id'),
       );
       final payload = response.data;
-      final json = payload is Map<String, dynamic> && payload['data'] is Map<String, dynamic>
+      final json =
+          payload is Map<String, dynamic> &&
+              payload['data'] is Map<String, dynamic>
           ? payload['data'] as Map<String, dynamic>
           : payload as Map<String, dynamic>;
       final product = Product.fromJson(json);
@@ -96,9 +100,27 @@ class CatalogRepository {
     } on DioException catch (error) {
       if (_isNetworkFailure(error)) {
         final cached = await _readProductsCache();
-        final product = cached?.where((item) => item.id.toString() == id).firstOrNull;
+        final product = cached
+            ?.where((item) => item.id.toString() == id)
+            .firstOrNull;
         if (product != null) return product;
       }
+      if (_isTimeout(error)) throw const CatalogTimeoutException();
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  /// Mengambil iklan milik pengguna yang sedang login.
+  /// Endpoint ini perlu tersedia sebagai GET /items/mine di backend.
+  Future<List<Product>> getMyItems() async {
+    if (useMock) return const <Product>[];
+
+    try {
+      final response = await _retryNetworkRequest(
+        () => _client.dio.get<dynamic>('$_itemsPath/mine'),
+      );
+      return _parseProducts(response.data);
+    } on DioException catch (error) {
       if (_isTimeout(error)) throw const CatalogTimeoutException();
       throw ApiException.fromDio(error);
     }
@@ -151,8 +173,7 @@ class CatalogRepository {
         .toList(growable: false);
   }
 
-  Future<Box<String>> _cacheBox() =>
-      _cacheFuture ??= _openCacheBox();
+  Future<Box<String>> _cacheBox() => _cacheFuture ??= _openCacheBox();
 
   Future<Box<String>> _openCacheBox() async {
     await Hive.initFlutter();
@@ -175,7 +196,9 @@ class CatalogRepository {
 
   Future<void> _writeProductsCache(List<Product> products) async {
     try {
-      final encoded = jsonEncode(products.map((product) => product.toJson()).toList());
+      final encoded = jsonEncode(
+        products.map((product) => product.toJson()).toList(),
+      );
       await (await _cacheBox()).put(_cacheKey, encoded);
     } catch (_) {
       // Cache failure should not hide a successful API response.
@@ -190,12 +213,12 @@ class CatalogRepository {
   }
 
   Product _findMockProduct(String id) => _mockProducts.firstWhere(
-        (product) => product.id.toString() == id,
-        orElse: () => throw const ApiException(
-          message: 'Barang tidak ditemukan.',
-          statusCode: 404,
-        ),
-      );
+    (product) => product.id.toString() == id,
+    orElse: () => throw const ApiException(
+      message: 'Barang tidak ditemukan.',
+      statusCode: 404,
+    ),
+  );
 
   static const _mockProducts = <Product>[
     Product(

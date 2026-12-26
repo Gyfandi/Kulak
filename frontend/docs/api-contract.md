@@ -61,3 +61,31 @@ Response 401: token tidak valid atau kedaluwarsa, klien coba `/auth/refresh` sek
 1. Apakah response asli persis seperti contoh di atas (field `access_token`, tanpa `data`)?
 2. Bentuk response `GET /me`.
 3. Alamat dan port backend untuk dev.
+
+## GET /items/mine
+
+Memerlukan header `Authorization: Bearer <access_token>` dan hanya mengembalikan
+iklan yang `user_id`-nya sama dengan pengguna dari token.
+
+Response 200:
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Sepeda lipat",
+      "description": "Kondisi baik",
+      "price": 1250000,
+      "seller_name": "Bayu",
+      "seller_phone": null,
+      "location": "Bandung",
+      "image_url": null,
+      "latitude": null,
+      "longitude": null,
+      "status": "active"
+    }
+  ]
+}
+```
+
+Jika pengguna belum memiliki iklan, response tetap `200` dengan `data: []`.
