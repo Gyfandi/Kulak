@@ -3,10 +3,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/api/api_exception.dart';
 import '../../../data/models/user.dart';
+import '../../../core/utils/format.dart';
 import '../../auth/auth_service.dart';
+import '../../home/data/catalog_service.dart';
+import '../../home/data/product.dart';
 import 'edit_profile_dialog.dart';
 
-// TODO(Farel): rapikan tampilan sesuai Figma; isi tab "Iklan Saya" saat API iklan siap.
+// Tab Iklan Saya memakai endpoint GET /items/mine dari backend.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -18,14 +21,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   User? _user;
   bool _loading = true;
   String? _error;
+  late Future<List<Product>> _myItemsFuture;
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _myItemsFuture = catalogRepository.getMyItems();
   }
 
-    Future<void> _loadProfile() async {
+  Future<void> _reloadMyItems() async {
+    final request = catalogRepository.getMyItems();
+    setState(() => _myItemsFuture = request);
+    try {
+      await request;
+    } catch (_) {
+      // FutureBuilder renders the error state.
+    }
+  }
+
+  Future<void> _loadProfile() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -51,6 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
   Future<void> _editProfile() async {
     final user = _user;
     if (user == null) return;
@@ -62,9 +78,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (updated == null || !mounted) return;
 
     setState(() => _user = updated);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profil berhasil diperbarui')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Profil berhasil diperbarui')));
   }
 
   Future<void> _logout() async {
@@ -108,20 +124,84 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         body: TabBarView(
-          children: [
-            _buildProfileTab(context),
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Daftar iklan milikmu akan tampil di sini.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ],
+          children: [_buildProfileTab(context), _buildMyItemsTab()],
         ),
       ),
+    );
+  }
+
+  Widget _buildMyItemsTab() {
+    return FutureBuilder<List<Product>>(
+      future: _myItemsFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Iklan gagal dimuat. Coba lagi.'),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: _reloadMyItems,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final items = snapshot.data ?? const <Product>[];
+        if (items.isEmpty) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Kamu belum memasang iklan.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: _reloadMyItems,
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: items.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return Card(
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  leading: item.imageUrl == null || item.imageUrl!.isEmpty
+                      ? const CircleAvatar(
+                          child: Icon(Icons.inventory_2_outlined),
+                        )
+                      : CircleAvatar(
+                          backgroundImage: NetworkImage(item.imageUrl!),
+                        ),
+                  title: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${formatRupiah(item.price)} · ${item.location}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/item/${item.id}'),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -140,9 +220,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
               const SizedBox(height: 16),
               OutlinedButton(
@@ -156,9 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final user = _user!;
-    final initial = user.name.isNotEmpty
-        ? user.name[0].toUpperCase()
-        : '?';
+    final initial = user.name.isNotEmpty ? user.name[0].toUpperCase() : '?';
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -166,8 +242,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Center(
           child: CircleAvatar(
             radius: 40,
-            backgroundImage:
-                user.avatarUrl != null ? NetworkImage(user.avatarUrl!) : null,
+            backgroundImage: user.avatarUrl != null
+                ? NetworkImage(user.avatarUrl!)
+                : null,
             child: user.avatarUrl == null
                 ? Text(initial, style: const TextStyle(fontSize: 32))
                 : null,
@@ -188,8 +265,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 4),
         Text(
           (user.phone ?? '').isEmpty
-          ? 'Nomor telepon belum diisi'
-          : user.phone!,
+              ? 'Nomor telepon belum diisi'
+              : user.phone!,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyMedium,
         ),

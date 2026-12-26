@@ -18,6 +18,8 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::get('/items', [ItemController::class, 'index']);
+Route::middleware(['auth:api', 'not_blocked'])
+    ->get('/items/mine', [ItemController::class, 'myItems']);
 Route::get('/items/{item}', [ItemController::class, 'show']);
 
 Route::middleware(['auth:api', 'not_blocked'])->group(function () {

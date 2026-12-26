@@ -1,8 +1,10 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/widgets/responsive_form_container.dart';
 import '../../../services/location_service.dart';
 
 /// Form pasang iklan: kamera (sensor), lokasi (LBS), draf tersimpan (lifecycle).
@@ -61,8 +63,10 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _ambilFoto() async {
-    final foto = await ImagePicker()
-        .pickImage(source: ImageSource.camera, imageQuality: 70);
+    final foto = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      imageQuality: 70,
+    );
     if (foto == null) return;
     final bytes = await foto.readAsBytes();
     if (!mounted) return;
@@ -79,7 +83,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
       } else {
         _lat = pos.latitude;
         _lng = pos.longitude;
-        _lokasi = 'Lat ${pos.latitude.toStringAsFixed(5)}, '
+        _lokasi =
+            'Lat ${pos.latitude.toStringAsFixed(5)}, '
             'Lng ${pos.longitude.toStringAsFixed(5)}';
       }
     });
@@ -97,8 +102,11 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-          content: Text('Iklan "${_namaC.text}" siap dikirim '
-              '(lat: ${_lat ?? '-'}, lng: ${_lng ?? '-'})')),
+        content: Text(
+          'Iklan "${_namaC.text}" siap dikirim '
+          '(lat: ${_lat ?? '-'}, lng: ${_lng ?? '-'})',
+        ),
+      ),
     );
   }
 
@@ -114,46 +122,56 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Pasang Iklan')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_fotoBytes != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.memory(_fotoBytes!, height: 200, fit: BoxFit.cover),
+      body: ResponsiveFormContainer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_fotoBytes != null)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  _fotoBytes!,
+                  height: 200,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _ambilFoto,
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Ambil Foto Barang'),
             ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _ambilFoto,
-            icon: const Icon(Icons.camera_alt),
-            label: const Text('Ambil Foto Barang'),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _namaC,
-            onChanged: (_) => _saveDraft(),
-            decoration: const InputDecoration(
-                labelText: 'Nama barang', border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _hargaC,
-            onChanged: (_) => _saveDraft(),
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-                labelText: 'Harga (Rp)', border: OutlineInputBorder()),
-          ),
-          const SizedBox(height: 16),
-          Text(_lokasi),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _ambilLokasi,
-            icon: const Icon(Icons.my_location),
-            label: const Text('Ambil Lokasi Penjual'),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: _simpan, child: const Text('Simpan Iklan')),
-        ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: _namaC,
+              onChanged: (_) => _saveDraft(),
+              decoration: const InputDecoration(
+                labelText: 'Nama barang',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _hargaC,
+              onChanged: (_) => _saveDraft(),
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Harga (Rp)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(_lokasi),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _ambilLokasi,
+              icon: const Icon(Icons.my_location),
+              label: const Text('Ambil Lokasi Penjual'),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: _simpan, child: const Text('Simpan Iklan')),
+          ],
+        ),
       ),
     );
   }
