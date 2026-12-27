@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -130,7 +131,41 @@ class CatalogRepository {
     final result = await _connectivity.checkConnectivity();
     return result.contains(ConnectivityResult.none);
   }
+    /// POST /items (multipart) untuk memasang iklan baru.
+  Future<void> createItem({
+    required String name,
+    required int price,
+    Uint8List? imageBytes,
+    double? latitude,
+    double? longitude,
+  }) async {
+    final form = FormData.fromMap({
+      'name': name,
+      'price': price,
+      if (latitude != null && longitude != null) ...{
+        'latitude': latitude,
+        'longitude': longitude,
+        'location':
+            '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}',
+      },
+      if (imageBytes != null)
+        'image': MultipartFile.fromBytes(imageBytes, filename: 'foto.jpg'),
+    });
 
+    try {
+      await _client.dio.post<dynamic>(
+        _itemsPath,
+        data: form,
+        options: Options(
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+    } on DioException catch (error) {
+      if (_isTimeout(error)) throw const CatalogTimeoutException();
+      throw ApiException.fromDio(error);
+    }
+  }
   bool _isNetworkFailure(DioException error) =>
       error.response == null &&
       (error.type == DioExceptionType.connectionError ||
