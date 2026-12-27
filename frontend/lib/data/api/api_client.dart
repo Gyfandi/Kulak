@@ -75,6 +75,8 @@ class ApiClient {
 
           try {
             request.extra['retried'] = true;
+            final data = request.data;
+            if (data is FormData) request.data = data.clone();
             request.headers['Authorization'] = 'Bearer $newToken';
             final response = await dio.fetch(request);
             handler.resolve(response);

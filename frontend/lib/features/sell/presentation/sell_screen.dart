@@ -1,11 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/widgets/responsive_form_container.dart';
+import '../../../data/api/api_exception.dart';
 import '../../../services/location_service.dart';
+import '../../home/data/catalog_repository.dart';
+import '../../home/data/catalog_service.dart';
 
 /// Form pasang iklan: kamera (sensor), lokasi (LBS), draf tersimpan (lifecycle).
 class SellScreen extends StatefulWidget {
@@ -22,6 +26,7 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
   String _lokasi = 'Lokasi belum diambil';
   double? _lat;
   double? _lng;
+  bool _mengirim = false;
 
   @override
   void initState() {
@@ -90,24 +95,44 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
     });
   }
 
+  void _pesan(String teks) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(teks)));
+  }
+
   Future<void> _simpan() async {
-    if (_namaC.text.trim().isEmpty || _hargaC.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nama dan harga wajib diisi')),
-      );
+    final nama = _namaC.text.trim();
+    final harga = int.tryParse(_hargaC.text.trim());
+
+    if (nama.isEmpty || harga == null || harga < 0) {
+      _pesan('Nama wajib diisi dan harga harus angka tanpa titik');
       return;
     }
-    // TODO: kirim ke API (nama, harga, foto, _lat, _lng)
-    await _clearDraft();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Iklan "${_namaC.text}" siap dikirim '
-          '(lat: ${_lat ?? '-'}, lng: ${_lng ?? '-'})',
-        ),
-      ),
-    );
+
+    setState(() => _mengirim = true);
+    try {
+      await catalogRepository.createItem(
+        name: nama,
+        price: harga,
+        imageBytes: _fotoBytes,
+        latitude: _lat,
+        longitude: _lng,
+      );
+      _namaC.clear();
+      _hargaC.clear();
+      await _clearDraft();
+      if (!mounted) return;
+      _pesan('Iklan "$nama" berhasil dipasang');
+      if (context.canPop()) context.pop();
+    } on ApiException catch (e) {
+      if (mounted) _pesan(e.message);
+    } on CatalogTimeoutException {
+      if (mounted) {
+        _pesan('Server lama merespons. Cek "Iklan Saya" sebelum coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
   }
 
   @override
@@ -169,7 +194,10 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
               label: const Text('Ambil Lokasi Penjual'),
             ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _simpan, child: const Text('Simpan Iklan')),
+            FilledButton(
+              onPressed: _mengirim ? null : _simpan,
+              child: Text(_mengirim ? 'Mengirim...' : 'Simpan Iklan'),
+            ),
           ],
         ),
       ),
