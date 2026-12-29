@@ -18,10 +18,17 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Product>> _productsFuture;
 
-  @override
+    @override
   void initState() {
     super.initState();
     _productsFuture = catalogRepository.getProducts();
+    catalogRepository.itemsChanged.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    catalogRepository.itemsChanged.removeListener(_reload);
+    super.dispose();
   }
 
   Future<void> _reload() async {
