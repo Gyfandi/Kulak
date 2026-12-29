@@ -129,6 +129,25 @@ class CatalogRepository {
     }
   }
 
+  /// PUT /items/{id}: ubah status menjadi 'active' atau 'sold'.
+  Future<void> setItemStatus(int id, String status) => _changeItem(
+    () => _client.dio.put<dynamic>('$_itemsPath/$id', data: {'status': status}),
+  );
+
+  /// DELETE /items/{id}
+  Future<void> deleteItem(int id) =>
+      _changeItem(() => _client.dio.delete<dynamic>('$_itemsPath/$id'));
+
+  Future<void> _changeItem(Future<Response<dynamic>> Function() request) async {
+    try {
+      await request();
+      itemsChanged.value++;
+    } on DioException catch (error) {
+      if (_isTimeout(error)) throw const CatalogTimeoutException();
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<bool> _isOffline() async {
     final result = await _connectivity.checkConnectivity();
     return result.contains(ConnectivityResult.none);

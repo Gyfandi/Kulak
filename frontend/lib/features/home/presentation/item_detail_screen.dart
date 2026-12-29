@@ -36,7 +36,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   Future<void> _reload() async {
     final request = catalogRepository.getProduct(widget.id);
-    setState(() => _productFuture = request);
+    setState(() {
+      _productFuture = request;
+    });
     try {
       await request;
     } catch (_) {

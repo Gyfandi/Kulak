@@ -8,6 +8,7 @@ class Product {
     required this.location,
     this.imageUrl,
     this.sellerPhone,
+    this.status = 'active',
   });
 
   final int id;
@@ -18,6 +19,9 @@ class Product {
   final String location;
   final String? imageUrl;
   final String? sellerPhone;
+  final String status;
+
+  bool get isSold => status == 'sold';
 
   factory Product.fromJson(Map<String, dynamic> json) {
     final seller = json['seller'];
@@ -35,6 +39,7 @@ class Product {
       location: json['location'] as String? ?? json['city'] as String? ?? 'Lokasi tidak tersedia',
       imageUrl: json['image_url'] as String? ?? json['photo_url'] as String?,
       sellerPhone: phoneRaw?.toString(),
+      status: json['status'] as String? ?? 'active',
     );
   }
 
@@ -47,6 +52,7 @@ class Product {
         'location': location,
         'image_url': imageUrl,
         'seller_phone': sellerPhone,
+        'status': status,
       };
 
   static int _asInt(Object? value) =>
