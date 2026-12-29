@@ -22,7 +22,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _retry() {
-    setState(() => _loadFuture = notificationsRepository.load());
+    setState(() {
+      _loadFuture = notificationsRepository.load();
+    });
   }
 
   void _open(AppNotification item) {

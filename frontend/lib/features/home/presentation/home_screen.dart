@@ -33,7 +33,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _reload() async {
     final request = catalogRepository.getProducts();
-    setState(() => _productsFuture = request);
+    setState(() {
+      _productsFuture = request;
+    });
     try {
       await request;
     } catch (_) {

@@ -23,7 +23,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   void _retry() {
-    setState(() => _loadFuture = favoritesRepository.ensureLoaded());
+    setState(() {
+      _loadFuture = favoritesRepository.ensureLoaded();
+    });
   }
 
   Future<void> _remove(Product product) async {

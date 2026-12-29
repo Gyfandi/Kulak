@@ -122,6 +122,7 @@ class ItemController extends Controller
             'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
             'longitude' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
             'image' => ['sometimes', 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'status' => ['sometimes', 'required', 'in:active,sold'],
         ]);
 
         if ($request->hasFile('image')) {

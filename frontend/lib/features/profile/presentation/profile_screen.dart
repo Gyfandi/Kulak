@@ -21,6 +21,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   User? _user;
   bool _loading = true;
   String? _error;
+  bool _showSold = false;
   late Future<List<Product>> _myItemsFuture;
 
     @override
@@ -39,11 +40,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _reloadMyItems() async {
     final request = catalogRepository.getMyItems();
-    setState(() => _myItemsFuture = request);
+    setState(() {
+      _myItemsFuture = request;
+    });
     try {
       await request;
     } catch (_) {
       // FutureBuilder renders the error state.
+    }
+  }
+
+  Future<void> _onItemAction(Product item, String action) async {
+    if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Hapus iklan?'),
+          content: Text('"${item.name}" akan dihapus permanen.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Hapus'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (action == 'delete') {
+        await catalogRepository.deleteItem(item.id);
+      } else {
+        await catalogRepository.setItemStatus(item.id, action);
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Iklan berhasil diperbarui')),
+      );
+    } catch (e) {
+      debugPrint('IKLAN ERROR: $e');
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal memproses iklan. Coba lagi.')),
+      );
     }
   }
 
@@ -163,52 +206,89 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           );
         }
-        final items = snapshot.data ?? const <Product>[];
-        if (items.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(
-                'Kamu belum memasang iklan.',
-                textAlign: TextAlign.center,
+        final items = (snapshot.data ?? const <Product>[])
+            .where((item) => item.isSold == _showSold)
+            .toList();
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Aktif')),
+                  ButtonSegment(value: true, label: Text('Terjual')),
+                ],
+                selected: {_showSold},
+                onSelectionChanged: (value) =>
+                    setState(() => _showSold = value.first),
               ),
             ),
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: _reloadMyItems,
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return Card(
-                clipBehavior: Clip.antiAlias,
-                child: ListTile(
-                  leading: item.imageUrl == null || item.imageUrl!.isEmpty
-                      ? const CircleAvatar(
-                          child: Icon(Icons.inventory_2_outlined),
-                        )
-                      : CircleAvatar(
-                          backgroundImage: NetworkImage(item.imageUrl!),
-                        ),
-                  title: Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    '${formatRupiah(item.price)} · ${item.location}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/item/${item.id}'),
-                ),
-              );
-            },
-          ),
+            Expanded(child: _buildMyItemsList(items)),
+          ],
         );
       },
+    );
+  }
+
+  Widget _buildMyItemsList(List<Product> items) {
+    return RefreshIndicator(
+      onRefresh: _reloadMyItems,
+      child: items.isEmpty
+          ? ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Text(
+                  _showSold
+                      ? 'Belum ada iklan terjual.'
+                      : 'Tidak ada iklan aktif.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: item.imageUrl == null || item.imageUrl!.isEmpty
+                        ? const CircleAvatar(
+                            child: Icon(Icons.inventory_2_outlined),
+                          )
+                        : CircleAvatar(
+                            backgroundImage: NetworkImage(item.imageUrl!),
+                          ),
+                    title: Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${formatRupiah(item.price)} · ${item.location}',
+                    ),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (action) => _onItemAction(item, action),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: item.isSold ? 'active' : 'sold',
+                          child: Text(
+                            item.isSold ? 'Aktifkan lagi' : 'Tandai terjual',
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Hapus iklan'),
+                        ),
+                      ],
+                    ),
+                    onTap: () => context.push('/item/${item.id}'),
+                  ),
+                );
+              },
+            ),
     );
   }
 
