@@ -23,11 +23,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _error;
   late Future<List<Product>> _myItemsFuture;
 
-  @override
+    @override
   void initState() {
     super.initState();
     _loadProfile();
     _myItemsFuture = catalogRepository.getMyItems();
+    catalogRepository.itemsChanged.addListener(_reloadMyItems);
+  }
+
+  @override
+  void dispose() {
+    catalogRepository.itemsChanged.removeListener(_reloadMyItems);
+    super.dispose();
   }
 
   Future<void> _reloadMyItems() async {

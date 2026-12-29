@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../data/api/api_client.dart';
 import '../../../data/api/api_exception.dart';
@@ -110,6 +111,7 @@ class CatalogRepository {
       throw ApiException.fromDio(error);
     }
   }
+  final itemsChanged = ValueNotifier<int>(0);
 
   /// Mengambil iklan milik pengguna yang sedang login.
   /// Endpoint ini perlu tersedia sebagai GET /items/mine di backend.
@@ -161,6 +163,7 @@ class CatalogRepository {
           receiveTimeout: const Duration(seconds: 30),
         ),
       );
+      itemsChanged.value++;
     } on DioException catch (error) {
       if (_isTimeout(error)) throw const CatalogTimeoutException();
       throw ApiException.fromDio(error);
