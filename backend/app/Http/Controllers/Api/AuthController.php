@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
@@ -87,13 +90,7 @@ class AuthController extends Controller
     {
         $user = JWTAuth::parseToken()->authenticate();
 
-        return response()->json([
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'avatar_url' => $user->avatar_url,
-        ]);
+        return response()->json($this->userPayload($user));
     }
 
     /**
@@ -119,14 +116,72 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui',
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'phone' => $user->phone,
-                'avatar_url' => $user->avatar_url,
-            ],
+            'user' => $this->userPayload($user),
         ]);
+    }
+
+    /**
+     * Mengganti password pengguna.
+     */
+    public function updatePassword(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::min(8)->letters()->numbers()],
+        ]);
+
+        // 422 (bukan 401) supaya aplikasi tidak menganggap sesi berakhir.
+        if (! Hash::check($validated['current_password'], $user->password)) {
+            return response()->json([
+                'message' => 'Password lama salah',
+                'errors' => ['current_password' => ['Password lama salah']],
+            ], 422);
+        }
+
+        $user->update(['password' => $validated['password']]);
+
+        return response()->json(['message' => 'Password berhasil diubah']);
+    }
+
+    /**
+     * Mengganti foto profil pengguna.
+     */
+    public function updateAvatar(Request $request)
+    {
+        $user = JWTAuth::parseToken()->authenticate();
+
+        $request->validate([
+            'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $oldUrl = $user->avatar_url;
+        $path = $request->file('avatar')->store('avatars', 'public');
+
+        $user->update(['avatar_url' => url(Storage::url($path))]);
+
+        if ($oldUrl) {
+            $oldPath = str_replace('/storage/', '', parse_url($oldUrl, PHP_URL_PATH));
+            Storage::disk('public')->delete($oldPath);
+        }
+
+        return response()->json([
+            'message' => 'Foto profil berhasil diperbarui',
+            'user' => $this->userPayload($user),
+        ]);
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'avatar_url' => $user->avatar_url,
+            'created_at' => $user->created_at?->toIso8601String(),
+        ];
     }
 
     /**

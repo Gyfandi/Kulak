@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import '../models/auth_response.dart';
@@ -103,6 +105,51 @@ class AuthApi {
     }
   }
 
+
+  Future<void> changePassword({
+    required String currentPassword,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    if (useMock) {
+      throw const ApiException(
+        message: 'Ganti password membutuhkan koneksi backend.',
+      );
+    }
+    try {
+      await client.dio.put(
+        '/me/password',
+        data: {
+          'current_password': currentPassword,
+          'password': password,
+          'password_confirmation': passwordConfirmation,
+        },
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<User> uploadAvatar(Uint8List bytes) async {
+    if (useMock) {
+      throw const ApiException(
+        message: 'Ganti foto membutuhkan koneksi backend.',
+      );
+    }
+    try {
+      final res = await client.dio.post(
+        '/me/avatar',
+        data: FormData.fromMap({
+          'avatar': MultipartFile.fromBytes(bytes, filename: 'avatar.jpg'),
+        }),
+        options: Options(sendTimeout: const Duration(seconds: 30)),
+      );
+      final body = res.data as Map<String, dynamic>;
+      return User.fromJson(body['user'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
 
   // ---- Panggilan sungguhan ----
   Future<AuthResponse> _post(String path, Map<String, dynamic> body) async {

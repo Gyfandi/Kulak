@@ -13,7 +13,7 @@ class FavoriteController extends Controller
     {
         $user = auth('api')->user();
 
-        $favorites = Favorite::with('item.user:id,name,phone')
+        $favorites = Favorite::with('item.user:id,name,phone,avatar_url')
             ->where('user_id', $user->id)
             ->latest()
             ->get()
@@ -83,6 +83,7 @@ class FavoriteController extends Controller
             'price' => (int) $item->price,
             'seller_name' => $item->user?->name ?? 'Penjual',
             'seller_phone' => $item->user?->phone,
+            'seller_avatar_url' => $item->user?->avatar_url,
             'location' => $item->location,
             'image_url' => $item->image_url,
             'latitude' => $item->latitude,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../data/report_repository.dart';
 import '../data/report_service.dart';
 
@@ -68,39 +69,58 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Laporkan barang')),
+      appBar: AppBar(title: const Text('Laporkan barang'), titleSpacing: 0),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             if (widget.productName != null) ...[
-              Text(widget.productName!, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 4),
+              Text(
+                widget.productName!,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
             ],
-            Text(
+            const Text(
               'Pilih alasan laporan',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: TextStyle(color: AppTheme.textSecondary),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             for (final reason in ReportRepository.reasons)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: !_submitting,
-                onTap: () => setState(() {
-                  _reason = reason;
-                  _error = null;
-                }),
-                leading: Icon(
-                  _reason == reason
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
-                  color: _reason == reason ? theme.colorScheme.primary : null,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Semantics(
+                  inMutuallyExclusiveGroup: true,
+                  checked: _reason == reason,
+                  child: ListTile(
+                    enabled: !_submitting,
+                    selected: _reason == reason,
+                    selectedTileColor: AppTheme.unread,
+                    tileColor: Colors.white,
+                    selectedColor: AppTheme.textPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: _reason == reason
+                            ? AppTheme.primary
+                            : AppTheme.border,
+                      ),
+                    ),
+                    onTap: () => setState(() {
+                      _reason = reason;
+                      _error = null;
+                    }),
+                    title: Text(reason, style: const TextStyle(fontSize: 14)),
+                    trailing: Icon(
+                      _reason == reason
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: _reason == reason
+                          ? AppTheme.primary
+                          : AppTheme.textSecondary,
+                    ),
+                  ),
                 ),
-                title: Text(reason),
               ),
-            const SizedBox(height: 12),
             TextField(
               controller: _detailCtrl,
               enabled: !_submitting,
@@ -108,8 +128,7 @@ class _ReportScreenState extends State<ReportScreen> {
               minLines: 3,
               maxLines: 5,
               decoration: const InputDecoration(
-                labelText: 'Keterangan tambahan',
-                alignLabelWithHint: true,
+                hintText: 'Keterangan tambahan',
               ),
             ),
             if (_error != null) ...[

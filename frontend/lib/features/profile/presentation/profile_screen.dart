@@ -3,11 +3,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../../data/api/api_exception.dart';
 import '../../../data/models/user.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
+import '../../../core/widgets/product_row.dart';
 import '../../auth/auth_service.dart';
 import '../../home/data/catalog_service.dart';
 import '../../home/data/product.dart';
-import 'edit_profile_dialog.dart';
+import 'avatar_picker.dart';
+import 'change_password_screen.dart';
+import 'edit_profile_screen.dart';
 
 // Tab Iklan Saya memakai endpoint GET /items/mine dari backend.
 class ProfileScreen extends StatefulWidget {
@@ -63,6 +67,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: const Text('Batal'),
             ),
             FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
               onPressed: () => Navigator.of(ctx).pop(true),
               child: const Text('Hapus'),
             ),
@@ -117,13 +122,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _setUser(User user) {
+    if (mounted) setState(() => _user = user);
+  }
+
+  void _changePassword() {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(builder: (_) => const ChangePasswordScreen()),
+    );
+  }
+
   Future<void> _editProfile() async {
     final user = _user;
     if (user == null) return;
 
-    final updated = await showDialog<User>(
-      context: context,
-      builder: (_) => EditProfileDialog(user: user),
+    final updated = await Navigator.of(context, rootNavigator: true).push<User>(
+      MaterialPageRoute(
+        builder: (_) => EditProfileScreen(
+          user: user,
+          onAvatarChanged: _setUser,
+        ),
+      ),
     );
     if (updated == null || !mounted) return;
 
@@ -137,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('KonfirmasiKeluar'),
+        title: const Text('Konfirmasi Keluar'),
         content: const Text('Yakin ingin keluar dari akun ini?'),
         actions: [
           TextButton(
@@ -145,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: const Text('Batal'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Ya, Keluar'),
           ),
@@ -166,11 +186,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Profil'),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Profil'),
-              Tab(text: 'Iklan Saya'),
-            ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(56),
+            child: Container(
+              height: 46,
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppTheme.soft,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: TabBar(
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                splashBorderRadius: BorderRadius.circular(11),
+                labelColor: AppTheme.primary,
+                unselectedLabelColor: AppTheme.textPrimary,
+                labelStyle: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontWeight: FontWeight.w700,
+                ),
+                tabs: const [
+                  Tab(text: 'Profil'),
+                  Tab(text: 'Iklan Saya'),
+                ],
+              ),
+            ),
           ),
         ),
         body: TabBarView(
@@ -212,8 +257,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         return Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
               child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  selectedBackgroundColor: AppTheme.soft,
+                  selectedForegroundColor: AppTheme.primary,
+                  side: const BorderSide(color: AppTheme.border),
+                ),
                 segments: const [
                   ButtonSegment(value: false, label: Text('Aktif')),
                   ButtonSegment(value: true, label: Text('Terjual')),
@@ -246,45 +298,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.only(bottom: 96),
               itemCount: items.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              separatorBuilder: (context, index) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final item = items[index];
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: item.imageUrl == null || item.imageUrl!.isEmpty
-                        ? const CircleAvatar(
-                            child: Icon(Icons.inventory_2_outlined),
-                          )
-                        : CircleAvatar(
-                            backgroundImage: NetworkImage(item.imageUrl!),
-                          ),
-                    title: Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${formatRupiah(item.price)} · ${item.location}',
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (action) => _onItemAction(item, action),
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: item.isSold ? 'active' : 'sold',
-                          child: Text(
-                            item.isSold ? 'Aktifkan lagi' : 'Tandai terjual',
-                          ),
+                return ProductRow(
+                  product: item,
+                  onTap: () => context.push('/item/${item.id}'),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (action) => _onItemAction(item, action),
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: item.isSold ? 'active' : 'sold',
+                        child: Text(
+                          item.isSold ? 'Aktifkan lagi' : 'Tandai terjual',
                         ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Hapus iklan'),
-                        ),
-                      ],
-                    ),
-                    onTap: () => context.push('/item/${item.id}'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Hapus iklan'),
+                      ),
+                    ],
                   ),
                 );
               },
@@ -321,55 +356,145 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     final user = _user!;
-    final initial = user.name.isNotEmpty ? user.name[0].toUpperCase() : '?';
+    final phone = user.phone ?? '';
+    final joined = user.createdAt;
 
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
       children: [
-        Center(
-          child: CircleAvatar(
-            radius: 40,
-            backgroundImage: user.avatarUrl != null
-                ? NetworkImage(user.avatarUrl!)
-                : null,
-            child: user.avatarUrl == null
-                ? Text(initial, style: const TextStyle(fontSize: 32))
-                : null,
-          ),
-        ),
-        const SizedBox(height: 16),
+        Center(child: AvatarPicker(user: user, onChanged: _setUser)),
+        const SizedBox(height: 14),
         Text(
           user.name,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.headlineSmall,
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
         ),
-        const SizedBox(height: 4),
         Text(
           user.email,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
+          style: const TextStyle(color: AppTheme.textSecondary),
         ),
-        const SizedBox(height: 4),
-        Text(
-          (user.phone ?? '').isEmpty
-              ? 'Nomor telepon belum diisi'
-              : user.phone!,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
+        const SizedBox(height: 10),
+        // Akun yang diblokir ditolak server, jadi yang tampil pasti aktif.
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCFCE7),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Text(
+              '✓ Akun Aktif',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF166534),
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: 32),
-        OutlinedButton.icon(
-          onPressed: _editProfile,
-          icon: const Icon(Icons.edit),
-          label: const Text('Edit Profil'),
+        const _SectionTitle('Informasi Pribadi'),
+        _SectionCard(
+          children: [
+            _InfoTile(Icons.person_outline, 'Nama Lengkap', user.name),
+            _InfoTile(Icons.mail_outline, 'Email', user.email),
+            _InfoTile(
+              Icons.phone_outlined,
+              'Nomor Telepon',
+              phone.isEmpty ? 'Belum diisi' : phone,
+            ),
+            _InfoTile(
+              Icons.calendar_today_outlined,
+              'Tanggal Bergabung',
+              joined == null ? '-' : formatDate(joined.toLocal()),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _logout,
-          icon: const Icon(Icons.logout),
-          label: const Text('Keluar'),
+        const _SectionTitle('Pengaturan Akun'),
+        _SectionCard(
+          children: [
+            _ActionTile(Icons.edit_outlined, 'Edit Profil', _editProfile),
+            _ActionTile(Icons.lock_outline, 'Ubah Password', _changePassword),
+            _ActionTile(Icons.logout, 'Keluar', _logout),
+          ],
         ),
       ],
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 22, bottom: 10),
+        child: Text(
+          text,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+      );
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppTheme.border),
+        ),
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              children[i],
+            ],
+          ],
+        ),
+      );
+}
+
+class _InfoTile extends StatelessWidget {
+  const _InfoTile(this.icon, this.label, this.value);
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon),
+        title: Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+        ),
+        subtitle: Text(
+          value,
+          style: const TextStyle(fontSize: 14, color: AppTheme.textPrimary),
+        ),
+      );
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile(this.icon, this.label, this.onTap);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: Icon(icon, color: AppTheme.primary),
+        title: Text(label),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      );
 }
