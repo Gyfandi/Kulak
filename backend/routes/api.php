@@ -88,4 +88,33 @@ Route::middleware(['auth:api', 'not_blocked'])->group(function () {
         Route::delete('/items/{item}', [ItemModerationController::class, 'destroy']);
     });
 
+    Route::get('/maintenance/test-import-connection', function (Request $request) {
+    $token = (string) config('services.migration_token');
+    $providedToken = (string) $request->header('X-Migration-Token');
+
+    if ($token === '' || !hash_equals($token, $providedToken)) {
+        abort(404);
+    }
+
+    try {
+        $db = \Illuminate\Support\Facades\DB::connection('import_source');
+
+        return response()->json([
+            'success' => true,
+            'tables' => [
+                'users' => $db->table('users')->count(),
+                'items' => $db->table('items')->count(),
+                'favorites' => $db->table('favorites')->count(),
+                'reports' => $db->table('reports')->count(),
+            ],
+        ]);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'success' => false,
+            'error_type' => get_class($e),
+            'error' => $e->getMessage(),
+        ], 500);
+    }
+});
+
 });
