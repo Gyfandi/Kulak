@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/format.dart';
 import '../data/notifications_repository.dart';
 import '../data/notifications_service.dart';
@@ -87,10 +88,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     : ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
                         // Padding bawah besar agar tombol "Jual" tidak menutupi item terakhir.
-                        padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
+                        padding: const EdgeInsets.only(bottom: 96),
                         itemCount: items.length,
                         separatorBuilder: (context, index) =>
-                            const Divider(height: 1, indent: 72),
+                            const Divider(height: 1),
                         itemBuilder: (context, index) => _NotificationTile(
                           item: items[index],
                           onTap: () => _open(items[index]),
@@ -113,35 +114,56 @@ class _NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: CircleAvatar(
-        backgroundColor: theme.colorScheme.primaryContainer,
-        child: Icon(
-          item.read ? Icons.notifications_none : Icons.notifications_active,
-          color: theme.colorScheme.onPrimaryContainer,
+    return Semantics(
+      // Belum dibaca ditandai latar krem; beri tahu juga pembaca layar.
+      label: item.read ? null : 'Belum dibaca',
+      child: Material(
+        color: item.read ? AppTheme.background : AppTheme.unread,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: AppTheme.soft,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(
+                    Icons.notifications_none,
+                    color: AppTheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        item.body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppTheme.textSecondary),
+                      ),
+                      Text(
+                        timeAgo(item.createdAt),
+                        style: const TextStyle(color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-      title: Text(
-        item.title,
-        style: theme.textTheme.titleSmall?.copyWith(
-          fontWeight: item.read ? FontWeight.w400 : FontWeight.w700,
-        ),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(
-          '${item.body}\n${timeAgo(item.createdAt)}',
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-      isThreeLine: true,
-      trailing: item.read
-          ? null
-          : Icon(Icons.circle, size: 10, color: theme.colorScheme.primary),
     );
   }
 }

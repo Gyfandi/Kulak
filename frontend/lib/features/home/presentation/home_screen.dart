@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/price_tag.dart';
+import '../../../core/widgets/product_image.dart';
 import '../../../data/api/api_exception.dart';
 import '../data/catalog_repository.dart';
 import '../data/catalog_service.dart';
@@ -17,6 +19,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<Product>> _productsFuture;
+  final _searchCtrl = TextEditingController();
+  String _query = '';
 
     @override
   void initState() {
@@ -28,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     catalogRepository.itemsChanged.removeListener(_reload);
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -43,6 +48,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Cocokkan setiap kata dengan nama, lokasi, atau deskripsi barang.
+  List<Product> _filter(List<Product> products) {
+    final words = _query.toLowerCase().split(' ').where((w) => w.isNotEmpty);
+    return products.where((product) {
+      final text =
+          '${product.name} ${product.location} ${product.description}'
+              .toLowerCase();
+      return words.every(text.contains);
+    }).toList();
+  }
+
+  void _clearSearch() {
+    _searchCtrl.clear();
+    setState(() => _query = '');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -50,6 +71,26 @@ class _HomeScreenState extends State<HomeScreen> {
       body: Column(
         children: [
           const _NetworkStatusBanner(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: TextField(
+              controller: _searchCtrl,
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => setState(() => _query = value),
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              decoration: InputDecoration(
+                hintText: 'Cari barang atau lokasi',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        onPressed: _clearSearch,
+                        icon: const Icon(Icons.close),
+                      ),
+              ),
+            ),
+          ),
           Expanded(
             child: FutureBuilder<List<Product>>(
               future: _productsFuture,
@@ -74,14 +115,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
 
-                final products = snapshot.data ?? const <Product>[];
+                final allProducts = snapshot.data ?? const <Product>[];
+                final products = _filter(allProducts);
                 if (products.isEmpty) {
                   return RefreshIndicator(
                     onRefresh: _reload,
                     child: ListView(
-                      children: const [
-                        SizedBox(height: 140),
-                        Center(child: Text('Belum ada barang yang tersedia.')),
+                      children: [
+                        const SizedBox(height: 140),
+                        Center(
+                          child: Text(
+                            allProducts.isEmpty
+                                ? 'Belum ada barang yang tersedia.'
+                                : 'Tidak ada barang yang cocok.',
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -89,20 +137,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 return RefreshIndicator(
                   onRefresh: _reload,
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: .68,
-                    ),
-                    itemCount: products.length,
-                    itemBuilder: (context, index) => _ProductCard(
-                      product: products[index],
-                      onTap: () => context.push('/item/${products[index].id}'),
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns = constraints.maxWidth >= 600 ? 4 : 2;
+                      final itemWidth =
+                          (constraints.maxWidth - 40 - 14 * (columns - 1)) /
+                              columns;
+                      // Foto persegi + teks; tinggi teks ikut ukuran font sistem.
+                      final textHeight =
+                          MediaQuery.textScalerOf(context).scale(68) + 20;
+                      return GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        gridDelegate:
+                            SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          mainAxisExtent: itemWidth + textHeight,
+                        ),
+                        itemCount: products.length,
+                        itemBuilder: (context, index) => _ProductCard(
+                          product: products[index],
+                          onTap: () =>
+                              context.push('/item/${products[index].id}'),
+                        ),
+                      );
+                    },
                   ),
                 );
               },
@@ -122,79 +185,42 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: SizedBox(
-                width: double.infinity,
-                child: product.imageUrl == null || product.imageUrl!.isEmpty
-                    ? const _ImagePlaceholder()
-                    : Image.network(
-                        product.imageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const _ImagePlaceholder(),
-                      ),
-              ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: ProductImage(product.imageUrl),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _rupiah(product.price),
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: AppTheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined, size: 15),
-                      const SizedBox(width: 3),
-                      Expanded(
-                        child: Text(
-                          product.location,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            product.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          PriceTag(product.price),
+          const SizedBox(height: 4),
+          Text(
+            product.location,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppTheme.textSecondary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  const _ImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: const Center(child: Icon(Icons.inventory_2_outlined, size: 42)),
-      );
 }
 
 class _NetworkStatusBanner extends StatelessWidget {
@@ -267,6 +293,3 @@ class _CatalogError extends StatelessWidget {
         ),
       );
 }
-
-String _rupiah(int amount) =>
-    'Rp ${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')}';

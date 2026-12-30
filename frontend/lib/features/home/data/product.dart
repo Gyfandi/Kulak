@@ -8,6 +8,7 @@ class Product {
     required this.location,
     this.imageUrl,
     this.sellerPhone,
+    this.sellerAvatarUrl,
     this.status = 'active',
   });
 
@@ -19,6 +20,7 @@ class Product {
   final String location;
   final String? imageUrl;
   final String? sellerPhone;
+  final String? sellerAvatarUrl;
   final String status;
 
   bool get isSold => status == 'sold';
@@ -39,6 +41,10 @@ class Product {
       location: json['location'] as String? ?? json['city'] as String? ?? 'Lokasi tidak tersedia',
       imageUrl: json['image_url'] as String? ?? json['photo_url'] as String?,
       sellerPhone: phoneRaw?.toString(),
+      sellerAvatarUrl:
+          (seller is Map<String, dynamic> ? seller['avatar_url'] : null)
+                  as String? ??
+              json['seller_avatar_url'] as String?,
       status: json['status'] as String? ?? 'active',
     );
   }
@@ -52,6 +58,7 @@ class Product {
         'location': location,
         'image_url': imageUrl,
         'seller_phone': sellerPhone,
+        'seller_avatar_url': sellerAvatarUrl,
         'status': status,
       };
 

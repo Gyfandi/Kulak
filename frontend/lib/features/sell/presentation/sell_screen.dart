@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive_form_container.dart';
 import '../../../data/api/api_exception.dart';
 import '../../../services/location_service.dart';
@@ -146,61 +147,119 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Pasang Iklan')),
+      appBar: AppBar(title: const Text('Pasang iklan'), titleSpacing: 0),
       body: ResponsiveFormContainer(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_fotoBytes != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(
-                  _fotoBytes!,
-                  height: 200,
-                  fit: BoxFit.cover,
-                ),
-              ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _ambilFoto,
-              icon: const Icon(Icons.camera_alt),
-              label: const Text('Ambil Foto Barang'),
-            ),
-            const SizedBox(height: 16),
+            _PhotoPicker(bytes: _fotoBytes, onTap: _ambilFoto),
+            const SizedBox(height: 12),
             TextField(
               controller: _namaC,
               onChanged: (_) => _saveDraft(),
-              decoration: const InputDecoration(
-                labelText: 'Nama barang',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(hintText: 'Nama barang'),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _hargaC,
               onChanged: (_) => _saveDraft(),
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Harga (Rp)',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(hintText: 'Harga (Rp)'),
             ),
-            const SizedBox(height: 16),
-            Text(_lokasi),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _ambilLokasi,
-              icon: const Icon(Icons.my_location),
-              label: const Text('Ambil Lokasi Penjual'),
+              icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+              label: const Text('Ambil lokasi penjual'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 8),
+            Text(
+              _lokasi,
+              style: const TextStyle(color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 20),
             FilledButton(
               onPressed: _mengirim ? null : _simpan,
-              child: Text(_mengirim ? 'Mengirim...' : 'Simpan Iklan'),
+              child: Text(_mengirim ? 'Mengirim...' : 'Simpan iklan'),
             ),
           ],
         ),
       ),
     );
   }
+}
+
+/// Kotak foto bergaris putus-putus. Ketuk untuk memotret atau memotret ulang.
+class _PhotoPicker extends StatelessWidget {
+  const _PhotoPicker({required this.bytes, required this.onTap});
+
+  final Uint8List? bytes;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = this.bytes;
+    return Semantics(
+      button: true,
+      label: bytes == null ? 'Ambil foto barang' : 'Ganti foto barang',
+      child: CustomPaint(
+        foregroundPainter: const _DashedBorderPainter(),
+        child: Material(
+          color: AppTheme.soft,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 208,
+              child: bytes != null
+                  ? Ink.image(image: MemoryImage(bytes), fit: BoxFit.cover)
+                  : const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.photo_camera_outlined,
+                          size: 40,
+                          color: AppTheme.primary,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Ambil foto barang',
+                          style: TextStyle(
+                            color: AppTheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppTheme.primary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(16)),
+      );
+    for (final metric in path.computeMetrics()) {
+      for (var start = 0.0; start < metric.length; start += 10) {
+        canvas.drawPath(metric.extractPath(start, start + 6), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) => false;
 }

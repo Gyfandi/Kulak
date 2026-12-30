@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/price_tag.dart';
+import '../../../core/widgets/product_image.dart';
 import '../../../data/api/api_exception.dart';
 import '../../favorites/data/favorites_service.dart';
 import '../data/catalog_repository.dart';
@@ -57,14 +60,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             title: const Text('Detail barang'),
             actions: product == null
                 ? null
-                : [
-                    _FavoriteButton(product: product),
-                    _MoreMenu(product: product),
-                  ],
+                : [_MoreMenu(product: product)],
           ),
           body: _buildBody(snapshot),
-          bottomNavigationBar:
-              product == null ? null : _ContactBar(product: product),
         );
       },
     );
@@ -81,7 +79,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   }
 }
 
-/// Tombol hati: simpan/hapus barang dari favorit.
+/// Tombol: simpan/hapus barang dari favorit.
 class _FavoriteButton extends StatefulWidget {
   const _FavoriteButton({required this.product});
 
@@ -125,12 +123,14 @@ class _FavoriteButtonState extends State<_FavoriteButton> {
       listenable: favoritesRepository,
       builder: (context, _) {
         final isFavorite = favoritesRepository.isFavorite(widget.product.id);
-        return IconButton(
-          tooltip: isFavorite ? 'Hapus dari favorit' : 'Tambah ke favorit',
+        return OutlinedButton.icon(
           onPressed: _toggle,
           icon: Icon(
             isFavorite ? Icons.favorite : Icons.favorite_border,
-            color: isFavorite ? Theme.of(context).colorScheme.error : null,
+            size: 18,
+          ),
+          label: Text(
+            isFavorite ? 'Hapus dari favorit' : 'Simpan ke favorit',
           ),
         );
       },
@@ -160,9 +160,9 @@ class _MoreMenu extends StatelessWidget {
   }
 }
 
-/// Bilah bawah: telepon dan WhatsApp ke penjual.
-class _ContactBar extends StatelessWidget {
-  const _ContactBar({required this.product});
+/// Tombol "Hubungi penjual": pilih telepon atau WhatsApp.
+class _ContactButton extends StatelessWidget {
+  const _ContactButton({required this.product});
 
   final Product product;
 
@@ -175,64 +175,68 @@ class _ContactBar extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text(failMessage)));
   }
 
+  Future<void> _choose(BuildContext context, String phone) async {
+    final message = sellerMessage(product);
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.call_outlined),
+              title: const Text('Telepon'),
+              onTap: () => Navigator.of(sheetContext).pop('tel'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_outlined),
+              title: const Text('WhatsApp'),
+              onTap: () => Navigator.of(sheetContext).pop('wa'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+
+    if (choice == 'tel') {
+      await _open(
+        context,
+        telUri(phone),
+        'Tidak bisa membuka aplikasi telepon di perangkat ini.',
+      );
+    } else {
+      await _open(
+        context,
+        whatsappUri(phone, message),
+        'WhatsApp tidak bisa dibuka di perangkat ini.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = normalizeIndonesianPhone(product.sellerPhone);
-    final message =
-        'Halo, saya tertarik dengan "${product.name}" di Kulak. Apakah masih tersedia?';
-
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      elevation: 8,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                phone == null
-                    ? 'Nomor penjual belum tersedia.'
-                    : 'Hubungi penjual',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: phone == null
-                          ? null
-                          : () => _open(
-                                context,
-                                telUri(phone),
-                                'Tidak bisa membuka aplikasi telepon di perangkat ini.',
-                              ),
-                      icon: const Icon(Icons.call_outlined),
-                      label: const Text('Telepon'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: phone == null
-                          ? null
-                          : () => _open(
-                                context,
-                                whatsappUri(phone, message),
-                                'WhatsApp tidak bisa dibuka di perangkat ini.',
-                              ),
-                      icon: const Icon(Icons.chat_outlined),
-                      label: const Text('WhatsApp'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          onPressed: phone == null ? null : () => _choose(context, phone),
+          child: const Text('Hubungi penjual'),
         ),
-      ),
+        if (phone == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              'Nomor penjual belum tersedia.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -244,58 +248,104 @@ class _ProductDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 240,
-            child: product.imageUrl == null || product.imageUrl!.isEmpty
-                ? const ColoredBox(
-                    color: Color(0xFFE8EFED),
-                    child: Center(child: Icon(Icons.inventory_2_outlined, size: 72)),
-                  )
-                : Image.network(
-                    product.imageUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const ColoredBox(
-                      color: Color(0xFFE8EFED),
-                      child: Center(child: Icon(Icons.broken_image_outlined, size: 64)),
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(product.name, style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
-        Text(
-          _rupiah(product.price),
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.bold,
+    return SafeArea(
+      top: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          ConstrainedBox(
+            // Batasi tinggi foto agar tidak memenuhi layar saat landscape.
+            constraints: const BoxConstraints(maxHeight: 360),
+            child: AspectRatio(
+              aspectRatio: 1.06,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: ProductImage(product.imageUrl, iconSize: 68),
               ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            product.name,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PriceTag(product.price, large: true),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            product.location,
+            style: const TextStyle(color: AppTheme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            product.description.isEmpty
+                ? 'Belum ada deskripsi.'
+                : product.description,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: AppTheme.border),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _SellerAvatar(product: product),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        product.sellerName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const Text('Penjual'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          _ContactButton(product: product),
+          const SizedBox(height: 12),
+          _FavoriteButton(product: product),
+        ],
+      ),
+    );
+  }
+}
+
+/// Foto penjual; inisial nama jika belum ada foto atau gagal dimuat.
+class _SellerAvatar extends StatelessWidget {
+  const _SellerAvatar({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = product.sellerAvatarUrl;
+    final hasPhoto = url != null && url.isNotEmpty;
+    final name = product.sellerName;
+
+    return CircleAvatar(
+      radius: 22,
+      backgroundColor: AppTheme.soft,
+      foregroundImage: hasPhoto ? NetworkImage(url) : null,
+      onForegroundImageError: hasPhoto ? (_, _) {} : null,
+      child: Text(
+        name.isNotEmpty ? name[0].toUpperCase() : '?',
+        style: const TextStyle(
+          fontWeight: FontWeight.w800,
+          color: AppTheme.primary,
         ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            const Icon(Icons.location_on_outlined),
-            const SizedBox(width: 6),
-            Text(product.location),
-          ],
-        ),
-        const Divider(height: 32),
-        Text('Deskripsi', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text(product.description.isEmpty ? 'Belum ada deskripsi.' : product.description),
-        const Divider(height: 32),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-          title: Text(product.sellerName),
-          subtitle: const Text('Penjual'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -341,6 +391,3 @@ class _DetailError extends StatelessWidget {
         ),
       );
 }
-
-String _rupiah(int amount) =>
-    'Rp ${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => '.')}';

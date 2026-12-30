@@ -26,6 +26,8 @@ Route::middleware(['auth:api', 'not_blocked'])->group(function () {
 
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me', [AuthController::class, 'updateMe']);
+    Route::put('/me/password', [AuthController::class, 'updatePassword']);
+    Route::post('/me/avatar', [AuthController::class, 'updateAvatar']);
 
     Route::post('/items', [ItemController::class, 'store']);
     Route::put('/items/{item}', [ItemController::class, 'update']);

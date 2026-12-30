@@ -5,6 +5,7 @@ class User {
   final String email;
   final String? phone;
   final String? avatarUrl;
+  final DateTime? createdAt;
 
   const User({
     required this.id,
@@ -12,6 +13,7 @@ class User {
     required this.email,
     this.phone,
     this.avatarUrl,
+    this.createdAt,
   });
 
   /// JSON -> objek Dart. Nama key mengikuti kontrak API (snake_case).
@@ -22,6 +24,7 @@ class User {
       email: json['email'] as String,
       phone: json['phone'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
     );
   }
 
@@ -32,5 +35,6 @@ class User {
         'email': email,
         'phone': phone,
         'avatar_url': avatarUrl,
+        'created_at': createdAt?.toIso8601String(),
       };
 }

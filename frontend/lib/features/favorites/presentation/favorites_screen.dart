@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/format.dart';
+import '../../../core/widgets/product_row.dart';
 import '../../home/data/product.dart';
 import '../data/favorites_service.dart';
 
@@ -82,13 +82,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
               return ListView.separated(
                 // Padding bawah besar agar tombol "Jual" tidak menutupi item terakhir.
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                padding: const EdgeInsets.only(bottom: 96),
                 itemCount: items.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
-                itemBuilder: (context, index) => _FavoriteTile(
+                separatorBuilder: (context, index) => const Divider(height: 1),
+                itemBuilder: (context, index) => ProductRow(
                   product: items[index],
-                  onOpen: () => context.push('/item/${items[index].id}'),
-                  onRemove: () => _remove(items[index]),
+                  onTap: () => context.push('/item/${items[index].id}'),
+                  trailing: IconButton(
+                    tooltip: 'Hapus dari favorit',
+                    onPressed: () => _remove(items[index]),
+                    icon: const Icon(
+                      Icons.favorite_border,
+                      color: AppTheme.primary,
+                    ),
+                  ),
                 ),
               );
             },
@@ -97,100 +104,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
     );
   }
-}
-
-class _FavoriteTile extends StatelessWidget {
-  const _FavoriteTile({
-    required this.product,
-    required this.onOpen,
-    required this.onRemove,
-  });
-
-  final Product product;
-  final VoidCallback onOpen;
-  final VoidCallback onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      margin: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onOpen,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 96,
-              height: 96,
-              child: product.imageUrl == null || product.imageUrl!.isEmpty
-                  ? const _ThumbPlaceholder()
-                  : Image.network(
-                      product.imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const _ThumbPlaceholder(),
-                    ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      formatRupiah(product.price),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: AppTheme.primary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.location_on_outlined, size: 15),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            product.location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Hapus dari favorit',
-              onPressed: onRemove,
-              icon: Icon(Icons.favorite, color: theme.colorScheme.error),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThumbPlaceholder extends StatelessWidget {
-  const _ThumbPlaceholder();
-
-  @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: const Center(child: Icon(Icons.inventory_2_outlined, size: 32)),
-      );
 }
 
 class _FavoritesEmpty extends StatelessWidget {
