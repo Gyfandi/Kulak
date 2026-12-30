@@ -62,20 +62,6 @@ return [
             ]) : [],
         ],
 
-        'import_source' => [
-    'driver' => 'mysql',
-    'host' => env('IMPORT_DB_HOST'),
-    'port' => env('IMPORT_DB_PORT', 3306),
-    'database' => env('IMPORT_DB_DATABASE'),
-    'username' => env('IMPORT_DB_USERNAME'),
-    'password' => env('IMPORT_DB_PASSWORD'),
-    'charset' => 'utf8mb4',
-    'collation' => 'utf8mb4_unicode_ci',
-    'prefix' => '',
-    'strict' => true,
-    'engine' => null,
-],
-
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
