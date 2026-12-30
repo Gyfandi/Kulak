@@ -22,14 +22,25 @@ Route::post('/maintenance/run-migrations', function (Request $request) {
         abort(404);
     }
 
-    $exitCode = Artisan::call('migrate', [
-        '--force' => true,
-    ]);
+    try {
+        $exitCode = Artisan::call('migrate', [
+            '--force' => true,
+        ]);
 
-    return response()->json([
-        'success' => $exitCode === 0,
-        'output' => Artisan::output(),
-    ], $exitCode === 0 ? 200 : 500);
+        return response()->json([
+            'success' => $exitCode === 0,
+            'output' => Artisan::output(),
+        ], $exitCode === 0 ? 200 : 500);
+
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'error_type' => get_class($e),
+            'error' => $e->getMessage(),
+        ], 500);
+    }
 });
 
 Route::prefix('auth')->group(function () {
