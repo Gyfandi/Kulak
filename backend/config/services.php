@@ -35,4 +35,6 @@ return [
         ],
     ],
 
+        'migration_token' => env('MIGRATION_TOKEN'),
+
 ];

@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ItemController;
 use App\Http\Controllers\Api\FavoriteController;
@@ -8,6 +10,27 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\Admin\ReportManagementController;
 use App\Http\Controllers\Api\Admin\UserManagementController;
 use App\Http\Controllers\Api\Admin\ItemModerationController;
+
+Route::post('/maintenance/run-migrations', function (Request $request) {
+    $token = (string) config('services.migration_token');
+    $providedToken = (string) $request->header('X-Migration-Token');
+
+    if (
+        $token === '' ||
+        !hash_equals($token, $providedToken)
+    ) {
+        abort(404);
+    }
+
+    $exitCode = Artisan::call('migrate', [
+        '--force' => true,
+    ]);
+
+    return response()->json([
+        'success' => $exitCode === 0,
+        'output' => Artisan::output(),
+    ], $exitCode === 0 ? 200 : 500);
+});
 
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
