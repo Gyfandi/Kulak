@@ -87,6 +87,88 @@ Route::get('/maintenance/test-import-connection', function (Request $request) {
     }
 });
 
+
+/*
+|--------------------------------------------------------------------------
+| Temporary Data Import Route
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/maintenance/import-data', function (Request $request) {
+    $token = (string) config('services.migration_token');
+    $providedToken = (string) $request->header('X-Migration-Token');
+
+    if (
+        $token === '' ||
+        !hash_equals($token, $providedToken)
+    ) {
+        abort(404);
+    }
+
+    try {
+        $source = DB::connection('import_source');
+        $target = DB::connection();
+
+        $tables = [
+            'users',
+            'items',
+            'favorites',
+            'reports',
+        ];
+
+        // Pastikan database tujuan masih kosong.
+        foreach ($tables as $table) {
+            $count = $target->table($table)->count();
+
+            if ($count > 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Tabel {$table} tidak kosong. Import dibatalkan.",
+                    'existing_records' => $count,
+                ], 409);
+            }
+        }
+
+        $result = DB::transaction(function () use ($source, $target, $tables) {
+            $imported = [];
+
+            foreach ($tables as $table) {
+                $rows = $source->table($table)
+                    ->orderBy('id')
+                    ->get()
+                    ->map(fn ($row) => (array) $row)
+                    ->all();
+
+                if (!empty($rows)) {
+                    foreach (array_chunk($rows, 100) as $chunk) {
+                        $target->table($table)->insert($chunk);
+                    }
+                }
+
+                $imported[$table] = count($rows);
+            }
+
+            return $imported;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Import data berhasil.',
+            'imported' => $result,
+        ]);
+
+    } catch (\Throwable $e) {
+        report($e);
+
+        return response()->json([
+            'success' => false,
+            'error_type' => get_class($e),
+            'error' => $e->getMessage(),
+        ], 500);
+    }
+});
+
+
 /*
 |--------------------------------------------------------------------------
 | Authentication Routes
